@@ -6,7 +6,8 @@ import "server-only";
 
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { anthropicClient } from "../ai/claude";
+import { anthropicAvailable, anthropicClient } from "../ai/claude";
+import { freeStructured } from "../ai/free";
 import { sanitizeDeep } from "../content/sanitize";
 
 const SYSTEM = `Sen Türkçe yazan kıdemli bir SEO editörüsün. Bir web tasarım ajansının sitesindeki mevcut sayfaları iyileştiriyorsun.
@@ -29,6 +30,8 @@ export const sectionSchema = z.object({
 });
 
 async function parse<T extends z.ZodType>(schema: T, prompt: string, model: string, maxTokens = 8000): Promise<z.infer<T>> {
+  // Anthropic anahtarı yoksa ücretsiz sağlayıcılar (Gemini → Groq); aynı şema ve kurallar
+  if (!anthropicAvailable()) return (await freeStructured(schema, SYSTEM, prompt, { maxTokens })).data;
   const client = anthropicClient();
   const res = await client.beta.messages.parse({
     model,

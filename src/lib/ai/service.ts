@@ -12,7 +12,7 @@ import { pageInputSchema, restoreVersion, savePage, snapshotOf } from "../admin/
 import { buildFixContext, contextForAi, ruleFix } from "./fix";
 import { type AiKind, type AiOutput, type PageContext } from "./types";
 import { ruleBrief, ruleImprove, ruleMeta } from "./rules";
-import { aiErrorMessage, claudeAvailable, claudeFix, claudeSuggest } from "./claude";
+import { aiErrorMessage, aiProviderLabel, claudeAvailable, claudeFix, claudeSuggest } from "./claude";
 
 /** Yapay zekâya verilecek doğrulanmış olgu sayfası (resmî veri + editör notları). */
 async function locationFacts(provinceId: number | null, districtId: number | null): Promise<string> {
@@ -43,13 +43,13 @@ export async function generateFix(user: SessionUser, pageId: string, focusQuery:
   const settings = await getSettingsFresh();
   const ctx = await buildFixContext(pageId, focusQuery, category);
   await loadAiKey();
-  const useClaude = settings.integrations.aiProvider === "anthropic" && claudeAvailable();
+  const useClaude = settings.integrations.aiProvider !== "none" && claudeAvailable();
   let data;
   let provider = "kural";
   if (useClaude) {
     try {
       data = await claudeFix(contextForAi(ctx), settings.integrations.aiModel);
-      provider = `anthropic:${settings.integrations.aiModel}`;
+      provider = aiProviderLabel(settings.integrations.aiModel);
     } catch (e) {
       throw new Error(aiErrorMessage(e));
     }
@@ -115,9 +115,9 @@ export async function rollbackFix(user: SessionUser, id: string) {
 export async function generateSuggestion(user: SessionUser, kind: AiKind, pageId: string | null) {
   const [settings, state] = await Promise.all([getSettingsFresh(), loadSiteState()]);
   await loadAiKey();
-  const useClaude = settings.integrations.aiProvider === "anthropic" && claudeAvailable();
+  const useClaude = settings.integrations.aiProvider !== "none" && claudeAvailable();
   let output: AiOutput;
-  let provider = useClaude ? `anthropic:${settings.integrations.aiModel}` : "kural";
+  let provider = useClaude ? aiProviderLabel(settings.integrations.aiModel) : "kural";
   let input: Record<string, unknown> = {};
 
   if (kind === "fix") {
@@ -128,7 +128,7 @@ export async function generateSuggestion(user: SessionUser, kind: AiKind, pageId
     const keywords = (await db.keyword.findMany({ select: { phrase: true } })).map((k) => k.phrase);
     const pages = state.pages.filter((p) => p.status === "PUBLISHED").map((p) => p.path);
     input = { keywords: keywords.length };
-    if (!useClaude) throw new Error("Kümeleme için yapay zekâ sağlayıcısı gerekir (Ayarlar > SEO Entegrasyonları + ANTHROPIC_API_KEY)");
+    if (!useClaude) throw new Error("Kümeleme için yapay zekâ sağlayıcısı gerekir (Ayarlar → Entegrasyonlar → Yapay zekâ: Gemini/Groq ücretsiz anahtarı veya Anthropic)");
     output = await claudeSuggest("clustering", { keywords, pages }, settings.integrations.aiModel);
   } else {
     if (!pageId) throw new Error("Sayfa seçin");
@@ -150,7 +150,7 @@ export async function generateSuggestion(user: SessionUser, kind: AiKind, pageId
     };
     if (kind === "draft") {
       if (!["CITY", "DISTRICT", "SERVICE_LOCATION", "SECTOR_LOCATION"].includes(page.type)) throw new Error("Yerel taslak yalnızca il/ilçe ve kombinasyon sayfaları için");
-      if (!useClaude) throw new Error("Yerel taslak için yapay zekâ sağlayıcısı gerekir (Ayarlar > SEO Entegrasyonları + ANTHROPIC_API_KEY). Anahtarsız kullanımda Lokasyon ekranındaki brief'i kullanın.");
+      if (!useClaude) throw new Error("Yerel taslak için yapay zekâ sağlayıcısı gerekir (Ayarlar → Entegrasyonlar → Yapay zekâ: Gemini/Groq ücretsiz anahtarı veya Anthropic). Anahtarsız kullanımda Lokasyon ekranındaki brief'i kullanın.");
       ctx.facts = await locationFacts(page.provinceId, page.districtId);
       ctx.links = state.graph.nodes.filter((n) => n.published && n.type !== "STATIC" && n.type !== "HOME").slice(0, 60).map((n) => ({ path: n.path, label: n.anchor }));
     }

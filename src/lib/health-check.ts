@@ -6,6 +6,7 @@ import { db } from "./db";
 import { getSettingsFresh } from "./settings";
 import { gscConnected } from "./gsc/sync";
 import { loadAiKey } from "./ai/key";
+import { aiProviderLabel, claudeAvailable } from "./ai/claude";
 import { HEARTBEAT_SCHEDULER, HEARTBEAT_WORKER } from "./autopilot/daily";
 
 export type HealthLevel = "ok" | "warn" | "fail" | "off";
@@ -44,7 +45,7 @@ export async function systemHealth(): Promise<SystemHealth> {
     const wait = oldest ? Math.round((now - oldest.startedAt.getTime()) / MIN) : 0;
     checks.queue = { status: stale || wait > 60 ? "warn" : "ok", detail: `${queued} bekleyen (en eski hazır iş ${wait} dk), son 24 saatte ${failed} hatalı, ${stale} takılı` };
     const [settings, gsc, aiKey, lastDay] = await Promise.all([getSettingsFresh(), gscConnected(), loadAiKey(true), db.gscDailyTotal.findFirst({ orderBy: { date: "desc" }, select: { date: true } })]);
-    checks.ai = aiKey ? { status: "ok", detail: `anahtar tanımlı (${settings.integrations.aiModel})` } : { status: "off", detail: "anahtar tanımlı değil (panelden girilebilir)" };
+    checks.ai = aiKey || claudeAvailable() ? { status: "ok", detail: `anahtar tanımlı (${aiProviderLabel(settings.integrations.aiModel)})` } : { status: "off", detail: "anahtar tanımlı değil (panelden girilebilir: Gemini/Groq ücretsiz veya Anthropic)" };
     checks.searchConsole = !gsc ? { status: "off", detail: "bağlı değil" } : !settings.integrations.gscProperty ? { status: "warn", detail: "bağlı, mülk seçilmedi" } : lastDay ? { status: now - lastDay.date.getTime() < 7 * 24 * 60 * MIN ? "ok" : "warn", detail: `son veri günü ${lastDay.date.toISOString().slice(0, 10)}` } : { status: "warn", detail: "bağlı, henüz veri yok" };
     checks.smtp = settings.email.smtpHost ? { status: "ok", detail: "yapılandırılmış" } : { status: "off", detail: "tanımlı değil (raporlar panelde)" };
   }

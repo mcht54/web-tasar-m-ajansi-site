@@ -9,7 +9,7 @@ import { siteUrl } from "../env";
 import { escapeHtml } from "../text/markdown";
 import { getSettingsFresh } from "../settings";
 import { gscConnected } from "../gsc/sync";
-import { claudeAvailable } from "../ai/claude";
+import { aiProviderLabel, claudeAvailable } from "../ai/claude";
 import { sendMail } from "../email/send";
 import { addDays, lastDataDay, pct } from "./metrics";
 import { overallScore, type SeoHealth } from "./health";
@@ -88,7 +88,7 @@ export async function buildDailyReport(now = new Date()): Promise<DailyReport> {
     { name: "Crawler", ok: crawl ? crawl.status === "ok" && fresh(crawl.startedAt, 48 * 60) : false, note: crawl ? `${crawl.startedAt.toISOString().slice(0, 16).replace("T", " ")} · ${crawl.pagesCrawled} sayfa · sağlık ${crawl.healthScore ?? "—"}` : "Henüz tarama yok" },
     { name: "Sitemap", ok: lastSitemap ? lastSitemap.status === "PASS" : null, note: lastSitemap?.evidence ?? "Henüz doğrulanmadı" },
     { name: "IndexNow", ok: !settings.integrations.indexNow ? false : subs.some((s) => s.status === "failed") ? false : subs.some((s) => s.status === "ok") ? true : null, note: !settings.integrations.indexNow ? "Ayarlardan kapalı" : subs.length ? subs.map((s) => `${s.status}: ${s.message}`).slice(-1)[0] : "Son 24 saatte gönderim yok" },
-    { name: "Yapay zekâ", ok: claudeAvailable(), note: claudeAvailable() ? settings.integrations.aiModel : "ANTHROPIC_API_KEY yok — içerik üretimi ve yeni sayfa kapalı" },
+    { name: "Yapay zekâ", ok: claudeAvailable(), note: claudeAvailable() ? aiProviderLabel(settings.integrations.aiModel) : "Yapay zekâ anahtarı yok (Gemini/Groq ücretsiz veya Anthropic) — içerik üretimi ve yeni sayfa kapalı" },
     { name: "E-posta (SMTP)", ok: Boolean(settings.email.smtpHost), note: settings.email.smtpHost ? settings.email.recipient : "SMTP tanımlı değil — rapor panelde" },
     { name: "Zamanlayıcı", ok: fresh(beat(HEARTBEAT_SCHEDULER), 20), note: beat(HEARTBEAT_SCHEDULER) ? `Son sinyal ${beat(HEARTBEAT_SCHEDULER)!.toISOString().slice(0, 16).replace("T", " ")} UTC` : "Sinyal yok" },
     { name: "Worker", ok: fresh(beat(HEARTBEAT_WORKER), 20), note: beat(HEARTBEAT_WORKER) ? `Son sinyal ${beat(HEARTBEAT_WORKER)!.toISOString().slice(0, 16).replace("T", " ")} UTC` : "Sinyal yok" },

@@ -6,6 +6,7 @@ import "server-only";
 
 import Anthropic from "@anthropic-ai/sdk";
 import { cachedAiKey } from "./key";
+import { freeAvailable, freeLabel, freeStructured, testFree } from "./free";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { z } from "zod";
 import { type AiKind, type AiOutput, type PageContext, briefSchema, clusteringSchema, draftSchema, improveSchema, metaSchema } from "./types";
@@ -19,8 +20,22 @@ Kurallar:
 - Doğal, akıcı Türkçe; Türkçe karakterleri doğru kullan.
 - Önerilerin bir insan tarafından onaylanacak; kısa gerekçe ver.`;
 
-export function claudeAvailable(): boolean {
+/** Anthropic (ücretli) anahtarı tanımlı mı. */
+export function anthropicAvailable(): boolean {
   return Boolean(cachedAiKey());
+}
+
+/**
+ * Yapay zekâ üretimi kullanılabilir mi: Anthropic anahtarı ya da ücretsiz sağlayıcı (Gemini/Groq).
+ * (Geriye uyumluluk için adı korunur; çağıranlar "yapay zekâ açık mı" anlamında kullanır.)
+ */
+export function claudeAvailable(): boolean {
+  return anthropicAvailable() || freeAvailable();
+}
+
+/** Kayıtlarda/panelde gösterilecek aktif sağlayıcı etiketi. */
+export function aiProviderLabel(model: string): string {
+  return anthropicAvailable() ? `anthropic:${model}` : freeLabel();
 }
 
 /** Anahtar panelden (şifreli sır) veya ortamdan gelir. */
@@ -32,6 +47,7 @@ export function anthropicClient(): Anthropic {
 
 /** Bağlantı testi: anahtarın geçerliliğini ve modele erişimi doğrular (içerik üretmez). */
 export async function testAnthropic(model: string): Promise<{ ok: boolean; message: string }> {
+  if (!anthropicAvailable()) return testFree();
   try {
     const m = await anthropicClient().models.retrieve(model);
     return { ok: true, message: `Bağlantı başarılı: ${m.display_name ?? m.id}` };
@@ -82,9 +98,13 @@ const TASKS: Record<Exclude<AiKind, "links" | "fix">, { schema: z.ZodType; promp
 };
 
 export async function claudeSuggest(kind: Exclude<AiKind, "links" | "fix">, context: PageContext | { keywords: string[]; pages: string[] }, model: string): Promise<AiOutput> {
-  const client = anthropicClient();
   const task = TASKS[kind];
   const input = "path" in context ? contextText(context) : `Anahtar kelimeler:\n${context.keywords.join("\n")}\n\nMevcut sayfalar:\n${context.pages.join("\n")}`;
+  if (!anthropicAvailable()) {
+    const r = await freeStructured(task.schema, SYSTEM, `${task.prompt}\n\n${input}`, { maxTokens: kind === "draft" ? 16000 : 8000 });
+    return { kind, data: r.data } as AiOutput;
+  }
+  const client = anthropicClient();
   const res = await client.beta.messages.parse({
     model,
     max_tokens: kind === "draft" ? 32000 : 16000,
@@ -108,8 +128,20 @@ export function aiErrorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+const FIX_PROMPT = (context: string) => `Aşağıdaki gerçek verilere dayanarak bu sayfa için SEO düzeltme önerisi hazırla:
+- seoTitle 30-60, metaDescription 110-160 karakter; odak sorguyu doğal kullan.
+- contentGaps: yalnızca verideki sorgulardan ve başarısız kontrollerden çıkar.
+- headings ve faq: gerçek sorgulara dayansın; yanıt için bilgi yoksa "[DOĞRULANMALI: …]" yaz, uydurma.
+- internalLinks: yalnızca verilen adaylardan seç.
+- schema: yalnızca verilen schema bilgisine göre.
+- Sıralama/trafik vaadi verme.
+
+${context}`;
+
 /** ÇÖZÜM ÖNER: yalnızca verilen gerçek bağlamla yapılandırılmış düzeltme önerisi. */
 export async function claudeFix(context: string, model: string): Promise<FixProposal> {
+  const prompt = FIX_PROMPT(context);
+  if (!anthropicAvailable()) return (await freeStructured(fixSchema, SYSTEM, prompt, { maxTokens: 8000 })).data;
   const client = anthropicClient();
   const res = await client.beta.messages.parse({
     model,
@@ -120,15 +152,7 @@ export async function claudeFix(context: string, model: string): Promise<FixProp
     output_config: { format: betaZodOutputFormat(fixSchema), effort: "medium" },
     messages: [{
       role: "user",
-      content: `Aşağıdaki gerçek verilere dayanarak bu sayfa için SEO düzeltme önerisi hazırla:
-- seoTitle 30-60, metaDescription 110-160 karakter; odak sorguyu doğal kullan.
-- contentGaps: yalnızca verideki sorgulardan ve başarısız kontrollerden çıkar.
-- headings ve faq: gerçek sorgulara dayansın; yanıt için bilgi yoksa "[DOĞRULANMALI: …]" yaz, uydurma.
-- internalLinks: yalnızca verilen adaylardan seç.
-- schema: yalnızca verilen schema bilgisine göre.
-- Sıralama/trafik vaadi verme.
-
-${context}`,
+      content: prompt,
     }],
   });
   if (res.stop_reason === "refusal") throw new Error("Model bu isteği yanıtlamadı (refusal)");

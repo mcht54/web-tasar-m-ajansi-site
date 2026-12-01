@@ -114,6 +114,12 @@ export async function changedPathsSince(since: Date): Promise<string[]> {
     if (published || REMOVAL_FIELDS.has(c.field)) touch(c.page?.path ?? c.path, c.createdAt);
     if (c.field === "URL") touch(c.before, c.createdAt); // eski adres (301) de bildirilir
   }
+  // Değişiklik kaydı bırakmadan yayına giren sayfalar (ör. deploy sırasında seed ile eklenen yeni sayfalar)
+  const fresh = await db.page.findMany({
+    where: { status: "PUBLISHED", OR: [{ createdAt: { gte: since } }, { publishedAt: { gte: since } }] },
+    select: { path: true, createdAt: true, publishedAt: true },
+  });
+  for (const p of fresh) touch(p.path, p.publishedAt && p.publishedAt > p.createdAt ? p.publishedAt : p.createdAt);
   if (!latest.size) return [];
   const base = siteUrl();
   const urlOf = (p: string) => (p === "/" ? `${base}/` : base + p);

@@ -9,7 +9,7 @@ import { Card, Field, Notice, PageTitle, inputCls } from "@/components/admin/ui"
 import { disconnectGscAction, saveAnthropicAction, saveAutopilotAction, saveBusinessAction, saveEmailAction, saveGscOAuthAction, saveIntegrationsAction, saveRobotsAction, saveSeoAction, saveSiteAction, selectGscPropertyAction, testAnthropicAction, testEmailAction, testGscAction } from "./actions";
 import { GSC_CLIENT_SECRET, oauthConfig, oauthConnection, oauthTokenSource, redirectUri } from "@/lib/gsc/oauth";
 import { GscClient } from "@/lib/gsc/client";
-import { ANTHROPIC_SECRET, maskKey } from "@/lib/ai/key";
+import { ANTHROPIC_SECRET, GEMINI_SECRET, GROQ_SECRET, maskKey } from "@/lib/ai/key";
 import { smtpEncryptionOf } from "@/lib/settings-schema";
 import { SMTP_SECRET } from "@/lib/email/send";
 import { hasSecret } from "@/lib/settings";
@@ -25,6 +25,7 @@ export default async function Settings(props: PageProps<"/yonetim/ayarlar">) {
   const sp = await props.searchParams;
   const tab = (typeof sp.sekme === "string" ? sp.sekme : "site") as (typeof TABS)[number][0];
   const [s, media, gscSecret, smtpSaved, lastMail] = await Promise.all([getSettingsFresh(), db.media.findMany({ orderBy: { createdAt: "desc" }, select: { id: true, filename: true } }), getSecret(GSC_SECRET), hasSecret(SMTP_SECRET), db.emailLog.findFirst({ orderBy: { createdAt: "desc" } })]);
+  const [geminiKey, groqKey] = await Promise.all([getSecret(GEMINI_SECRET), getSecret(GROQ_SECRET)]);
   const [oauth, oauthCfg, clientSecretSaved, anthropicKey, lastSync, lastDay] = await Promise.all([
     oauthConnection(), oauthConfig(), hasSecret(GSC_CLIENT_SECRET), getSecret(ANTHROPIC_SECRET),
     db.jobRun.findFirst({ where: { kind: { in: ["gsc-sync", "daily"] }, status: { in: ["ok", "skipped", "error"] } }, orderBy: { startedAt: "desc" } }),
@@ -181,9 +182,18 @@ export default async function Settings(props: PageProps<"/yonetim/ayarlar">) {
               </div>
             )}
           </Card>
-          <Card title="Yapay zekâ (Anthropic Claude)">
+          <Card title="Yapay zekâ (ücretsiz: Gemini / Groq · ücretli: Anthropic Claude)">
+            <p className="mb-3 text-xs text-muted">Öncelik: Anthropic anahtarı girilirse Claude kullanılır (ücretli). Girilmezse ücretsiz katmanlar sırayla denenir: Google Gemini → Groq. Ücretsiz katman ücret çıkarmaz; kota dolarsa o turdaki üretim atlanır ve bir sonraki turda tekrar denenir.</p>
             <form action={saveAnthropicAction} className="grid gap-4 sm:grid-cols-2">
-              <Field label="Anthropic API anahtarı" hint={anthropicKey ? `Kayıtlı: ${maskKey(anthropicKey)} (şifreli saklanır). Değiştirmek için yenisini yazın.` : process.env.ANTHROPIC_API_KEY ? "Sunucu ortam değişkeninden okunuyor; panelden girilen anahtar önceliklidir." : "Kayıtlı değil — içerik üretimi ve yeni sayfa kapalı."}>
+              <Field label="Google Gemini API anahtarı (ücretsiz katman)" hint={geminiKey ? `Kayıtlı: ${maskKey(geminiKey)} (şifreli saklanır).` : process.env.GEMINI_API_KEY ? "Sunucu ortam değişkeninden okunuyor." : "aistudio.google.com → Get API key (faturalandırma bağlamadan)."}>
+                <input name="geminiKey" type="password" placeholder="AIza…" className={inputCls} autoComplete="new-password" />
+              </Field>
+              <Field label="Groq API anahtarı (ücretsiz katman, yedek)" hint={groqKey ? `Kayıtlı: ${maskKey(groqKey)} (şifreli saklanır).` : process.env.GROQ_API_KEY ? "Sunucu ortam değişkeninden okunuyor." : "console.groq.com → API Keys."}>
+                <input name="groqKey" type="password" placeholder="gsk_…" className={inputCls} autoComplete="new-password" />
+              </Field>
+              {geminiKey && <label className="flex items-center gap-2 text-[13px] text-bad"><input type="checkbox" name="removeGemini" /> Kayıtlı Gemini anahtarını sil</label>}
+              {groqKey && <label className="flex items-center gap-2 text-[13px] text-bad"><input type="checkbox" name="removeGroq" /> Kayıtlı Groq anahtarını sil</label>}
+              <Field label="Anthropic API anahtarı" hint={anthropicKey ? `Kayıtlı: ${maskKey(anthropicKey)} (şifreli saklanır). Değiştirmek için yenisini yazın.` : process.env.ANTHROPIC_API_KEY ? "Sunucu ortam değişkeninden okunuyor; panelden girilen anahtar önceliklidir." : "Kayıtlı değil (isteğe bağlı, ücretli). Boşsa ücretsiz sağlayıcılar kullanılır."}>
                 <input name="anthropicKey" type="password" placeholder="sk-ant-…" className={inputCls} autoComplete="new-password" />
               </Field>
               <Field label="Model"><input name="aiModel" defaultValue={s.integrations.aiModel} className={inputCls} /></Field>
