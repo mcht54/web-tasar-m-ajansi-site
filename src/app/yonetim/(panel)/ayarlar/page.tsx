@@ -186,7 +186,7 @@ export default async function Settings(props: PageProps<"/yonetim/ayarlar">) {
             <p className="mb-3 text-xs text-muted">Öncelik: Anthropic anahtarı girilirse Claude kullanılır (ücretli). Girilmezse ücretsiz katmanlar sırayla denenir: Google Gemini → Groq. Ücretsiz katman ücret çıkarmaz; kota dolarsa o turdaki üretim atlanır ve bir sonraki turda tekrar denenir.</p>
             <form action={saveAnthropicAction} className="grid gap-4 sm:grid-cols-2">
               <Field label="Google Gemini API anahtarı (ücretsiz katman)" hint={geminiKey ? `Kayıtlı: ${maskKey(geminiKey)} (şifreli saklanır).` : process.env.GEMINI_API_KEY ? "Sunucu ortam değişkeninden okunuyor." : "aistudio.google.com → Get API key (faturalandırma bağlamadan)."}>
-                <input name="geminiKey" type="password" placeholder="AIza…" className={inputCls} autoComplete="new-password" />
+                <input name="geminiKey" type="password" placeholder="AIza… veya AQ.…" className={inputCls} autoComplete="new-password" />
               </Field>
               <Field label="Groq API anahtarı (ücretsiz katman, yedek)" hint={groqKey ? `Kayıtlı: ${maskKey(groqKey)} (şifreli saklanır).` : process.env.GROQ_API_KEY ? "Sunucu ortam değişkeninden okunuyor." : "console.groq.com → API Keys."}>
                 <input name="groqKey" type="password" placeholder="gsk_…" className={inputCls} autoComplete="new-password" />

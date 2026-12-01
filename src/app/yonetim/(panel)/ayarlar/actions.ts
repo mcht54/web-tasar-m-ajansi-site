@@ -232,7 +232,7 @@ export async function saveAnthropicAction(f: FormData) {
   }
   // Ücretsiz sağlayıcı anahtarları (Gemini / Groq)
   for (const [field, name, re, label] of [
-    ["geminiKey", GEMINI_SECRET, /^AIza[0-9A-Za-z_-]{30,}$/, "Gemini (AIza… biçiminde olmalı)"],
+    ["geminiKey", GEMINI_SECRET, /^(AIza[0-9A-Za-z_-]{30,}|AQ\.[0-9A-Za-z._-]{30,})$/, "Gemini (AIza… veya AQ.… biçiminde olmalı)"],
     ["groqKey", GROQ_SECRET, /^gsk_[0-9A-Za-z]{30,}$/, "Groq (gsk_… biçiminde olmalı)"],
   ] as const) {
     const v = String(f.get(field) ?? "").trim();
