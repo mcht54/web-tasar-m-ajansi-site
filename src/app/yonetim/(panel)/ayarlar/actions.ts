@@ -16,7 +16,7 @@ import { getSecret } from "@/lib/settings";
 import { SMTP_SECRET } from "@/lib/email/send";
 import { sendWeeklyEmail } from "@/lib/autopilot/weekly";
 import { GSC_CLIENT_SECRET, disconnect as disconnectGsc } from "@/lib/gsc/oauth";
-import { ANTHROPIC_SECRET, loadAiKey, resetAiKeyCache } from "@/lib/ai/key";
+import { ANTHROPIC_SECRET, GEMINI_SECRET, GROQ_SECRET, loadAiKey, resetAiKeyCache } from "@/lib/ai/key";
 import { claudeAvailable, testAnthropic } from "@/lib/ai/claude";
 
 const back = (tab: string, q: string) => `/yonetim/ayarlar?sekme=${tab}&${q}`;
@@ -230,6 +230,23 @@ export async function saveAnthropicAction(f: FormData) {
     await deleteSecret(ANTHROPIC_SECRET);
     await audit(user.id, "secret.delete", "Secret", ANTHROPIC_SECRET);
   }
+  // Ücretsiz sağlayıcı anahtarları (Gemini / Groq)
+  for (const [field, name, re, label] of [
+    ["geminiKey", GEMINI_SECRET, /^AIza[0-9A-Za-z_-]{30,}$/, "Gemini (AIza… biçiminde olmalı)"],
+    ["groqKey", GROQ_SECRET, /^gsk_[0-9A-Za-z]{30,}$/, "Groq (gsk_… biçiminde olmalı)"],
+  ] as const) {
+    const v = String(f.get(field) ?? "").trim();
+    if (!v) continue;
+    if (!re.test(v)) redirect(back("entegrasyon", `hata=${encodeURIComponent(`Geçerli bir ${label} anahtarı değil`)}`));
+    await setSecret(name, v);
+    await audit(user.id, "secret.set", "Secret", name);
+  }
+  for (const [flag, name] of [["removeGemini", GEMINI_SECRET], ["removeGroq", GROQ_SECRET]] as const) {
+    if (f.get(flag) === "on") {
+      await deleteSecret(name);
+      await audit(user.id, "secret.delete", "Secret", name);
+    }
+  }
   await patchIntegrations({ aiProvider: f.get("aiEnabled") === "on" ? "anthropic" : "none", aiModel: str(f, "aiModel") || undefined });
   resetAiKeyCache();
   redirect(back("entegrasyon", "kaydedildi=1"));
@@ -239,6 +256,6 @@ export async function testAnthropicAction() {
   await requireUser("settings");
   await loadAiKey(true);
   const settings = await getSettingsFresh();
-  const r = claudeAvailable() ? await testAnthropic(settings.integrations.aiModel) : { ok: false, message: "Anahtar kayıtlı değil" };
+  const r = claudeAvailable() ? await testAnthropic(settings.integrations.aiModel) : { ok: false, message: "Anahtar kayıtlı değil (Gemini/Groq ücretsiz veya Anthropic)" };
   redirect(back("entegrasyon", `test=${encodeURIComponent(r.ok ? `Bağlantı başarılı — ${r.message.replace(/^Bağlantı başarılı: /, "")}` : `Yapay zekâ bağlantısı başarısız: ${r.message}`)}`));
 }

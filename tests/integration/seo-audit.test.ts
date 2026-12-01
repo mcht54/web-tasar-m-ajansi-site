@@ -109,6 +109,18 @@ describe("IndexNow: yalnızca gerçekten değişen URL'ler", () => {
     expect(await changedPathsSince(since)).toEqual([]);
   });
 
+  it("değişiklik kaydı olmadan yayına giren yeni sayfa (seed) da bildirilir", async () => {
+    const since = new Date(Date.now() - 1000);
+    const src = await page("/otel-web-tasarimi");
+    const path = `/seed-test-${Date.now()}`;
+    const created = await db.page.create({ data: { path, type: src.type, status: "PUBLISHED", name: "Seed test", h1: "Seed test", seoTitle: "Seed test sayfası", publishedAt: new Date() } });
+    try {
+      expect(await changedPathsSince(since)).toContain(path);
+    } finally {
+      await db.page.delete({ where: { id: created.id } });
+    }
+  });
+
   it("yayından kaldırılan sayfa da bildirilir (silinme/kaldırılma sinyali)", async () => {
     const since = new Date();
     const p = await page("/restoran-web-tasarimi");
