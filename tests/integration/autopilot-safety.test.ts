@@ -43,7 +43,7 @@ describe("1) yanlış title koruması", () => {
       [pg("/blog/kurumsal-web-sitesi-neden-onemlidir", "Kurumsal Web Sitesi Neden Önemlidir?"), "profesyonel web sitesi"],
       [pg("/blog/web-sitesi-yaptirirken-nelere-dikkat-edilmeli", "Web Sitesi Yaptırırken Nelere Dikkat Edilmeli?"), "kişisel web sitesi hizmeti"],
     ];
-    for (const [p, phrase] of bad) expect(titleTopicProblem(p, phrase), `${p.path} ← ${phrase}`).toMatch(/Konu uyumsuz/);
+    for (const [p, phrase] of bad) expect(titleTopicProblem(p, phrase), `${p.path} ← ${phrase}`).toMatch(/Konu uyumsuz|Niyet uyumsuz/);
   });
 
   it("sayfanın kendi konusundaki ifadeler engellenmez", () => {

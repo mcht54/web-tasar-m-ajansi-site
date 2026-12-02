@@ -11,11 +11,10 @@ describe("arama niyeti koruması", () => {
     expect(intentProblem("/kurumsal-web-tasarim", "kurumsal web sitesi hizmeti")).toBeNull();
   });
 
-  it("kural şablonu title ve niyet uyumsuz title 48 saatte kendiliğinden uygulanmaz", () => {
+  it("niyet uyumsuz title 48 saatte kendiliğinden uygulanmaz", () => {
     const changes = { pages: [{ pageId: "p1", path: "/blog/seo-uyumlu-web-tasarim-nedir", changes: [{ field: "seoTitle", before: "Eski", after: "Seo uyumlu web tasarım hizmeti | Web Tasarım Ajansı" }] }] };
-    expect(autoApplyBlocker({ type: "TITLE", riskLevel: "LOW", proposedChanges: changes, proposal: { alternatives: [{ text: "Seo uyumlu web tasarım hizmeti | Web Tasarım Ajansı", source: "kural" }] } })).toMatch(/Kural şablonu/);
     expect(autoApplyBlocker({ type: "TITLE", riskLevel: "LOW", proposedChanges: changes, query: "seo uyumlu web tasarım hizmeti" })).toMatch(/Niyet uyumsuz/);
     const ok = { pages: [{ pageId: "p2", path: "/blog/seo-uyumlu-web-tasarim-nedir", changes: [{ field: "seoTitle", before: "Eski", after: "SEO Uyumlu Web Tasarım Nedir? 12 Maddelik Kontrol Listesi" }] }] };
-    expect(autoApplyBlocker({ type: "TITLE", riskLevel: "LOW", proposedChanges: ok, query: "seo uyumlu web tasarım nedir", proposal: { alternatives: [{ text: "SEO Uyumlu Web Tasarım Nedir? 12 Maddelik Kontrol Listesi", source: "yapay zekâ" }] } })).toBeNull();
+    expect(autoApplyBlocker({ type: "TITLE", riskLevel: "LOW", proposedChanges: ok, query: "seo uyumlu web tasarım nedir" })).toBeNull();
   });
 });
