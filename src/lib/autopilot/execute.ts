@@ -176,7 +176,9 @@ async function execTitle(a: Action, model: string, approved = false): Promise<Ex
   const titleSource = `${page.name} ${page.h1 ?? ""} ${page.intro ?? ""} ${md.text}`;
   const checked = alts.map((x) => ({ ...x, qc: checkTitle(x.text, { query: a.query, current, otherTitles: others, sourceText: titleSource, places }) }));
   await db.autopilotAction.update({ where: { id: a.id }, data: { proposal: { ...(a.proposal as object), alternatives: checked } as object } });
-  const best = checked.find((x) => x.qc.ok);
+  // Kural şablonu ("{sorgu} | Site") yalnız insan onayıyla uygulanır; otomatikte yapay zekâ önerisi şart
+  const best = checked.find((x) => x.qc.ok && (approved || x.source !== "kural"));
+  if (!best && !approved && checked.some((x) => x.qc.ok)) return { status: "skipped", note: `Yalnız kural şablonu başlık kaldı; otomatik uygulanmaz (yapay zekâ önerisi gerekir).${aiNote}` };
   if (!best) return { status: "skipped", note: `Kalite kapısını geçen title alternatifi yok: ${checked.map((c) => `“${c.text}” (${c.qc.problems.join(", ")})`).slice(0, 3).join("; ")}.${aiNote}` };
   return commit(a, page.id, "seoTitle", best.text, `Title (${best.source}) “${a.query}” için CTR optimizasyonu`, { approved });
 }
