@@ -10,8 +10,20 @@ import { cachedFreeKeys } from "./key";
 export type FreeProvider = "gemini" | "groq";
 type CallOpts = { maxTokens: number; fetchImpl?: typeof fetch };
 
-const GEMINI_MODEL = () => process.env.GEMINI_MODEL || "gemini-2.5-flash";
-const GEMINI_FALLBACK_MODEL = () => process.env.GEMINI_FALLBACK_MODEL || "gemini-2.5-flash-lite";
+// Google modelleri sık emekliye ayırıyor (yeni hesaplara 404 "no longer available").
+// Sırayla denenir; çalışan model süreç içinde hatırlanır ve sonraki isteklerde önce o denenir.
+const DEFAULT_GEMINI_MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+let workingGeminiModel: string | null = null;
+export function geminiModels(): string[] {
+  const env = process.env.GEMINI_MODELS || [process.env.GEMINI_MODEL, process.env.GEMINI_FALLBACK_MODEL].filter(Boolean).join(",");
+  const list = (env ? env.split(",") : DEFAULT_GEMINI_MODELS).map((m) => m.trim()).filter(Boolean);
+  return workingGeminiModel && list.includes(workingGeminiModel) ? [workingGeminiModel, ...list.filter((m) => m !== workingGeminiModel)] : list;
+}
+const GEMINI_MODEL = () => geminiModels()[0];
+/** Testler için: hatırlanan modeli unut. */
+export function resetGeminiModel() {
+  workingGeminiModel = null;
+}
 const GROQ_MODEL = () => process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
 const TIMEOUT_MS = 90_000;
 
@@ -118,17 +130,30 @@ function schemaPrompt(prompt: string, schema: Record<string, unknown>): string {
   return `${prompt}\n\nYanıtı YALNIZCA aşağıdaki JSON şemasına uyan tek bir JSON nesnesi olarak ver; açıklama, kod bloğu veya başka metin ekleme. Tüm metin alanları doğal Türkçe olsun.\nJSON şeması:\n${JSON.stringify(schema)}`;
 }
 
-async function callProvider(p: FreeProvider, system: string, prompt: string, schema: Record<string, unknown>, o: CallOpts): Promise<string> {
+async function callProvider(p: FreeProvider, system: string, prompt: string, schema: Record<string, unknown>, o: CallOpts): Promise<{ text: string; label: string }> {
   const full = schemaPrompt(prompt, schema);
-  if (p === "groq") return groq(system, full, o);
-  try {
-    return await gemini(GEMINI_MODEL(), system, full, schema, o);
-  } catch (e) {
-    // Şema reddi (400) → şemasız JSON modu; kota (429/503) → hafif modele düş
-    if (e instanceof ProviderError && /HTTP 400/.test(e.message)) return gemini(GEMINI_MODEL(), system, full, null, o);
-    if (e instanceof ProviderError && e.retryable && GEMINI_FALLBACK_MODEL() !== GEMINI_MODEL()) return gemini(GEMINI_FALLBACK_MODEL(), system, full, schema, o);
-    throw e;
+  if (p === "groq") return { text: await groq(system, full, o), label: `groq:${GROQ_MODEL()}` };
+  let last: unknown = null;
+  for (const model of geminiModels()) {
+    try {
+      let text: string;
+      try {
+        text = await gemini(model, system, full, schema, o);
+      } catch (e) {
+        // Şema reddi (400) → aynı modelde şemasız JSON modu
+        if (e instanceof ProviderError && /HTTP 400/.test(e.message)) text = await gemini(model, system, full, null, o);
+        else throw e;
+      }
+      workingGeminiModel = model;
+      return { text, label: `gemini:${model}` };
+    } catch (e) {
+      last = e;
+      // Model yok/emekli (404) veya kota/geçici hata → sıradaki model
+      if (e instanceof ProviderError && (e.retryable || /HTTP 404/.test(e.message))) continue;
+      throw e;
+    }
   }
+  throw last ?? new ProviderError("Gemini modeli bulunamadı", false);
 }
 
 /**
@@ -143,20 +168,20 @@ export async function freeStructured<T extends z.ZodType>(schema: T, system: str
   const errors: string[] = [];
   for (const p of order) {
     try {
-      let text = await callProvider(p, system, prompt, js, o);
+      let { text, label } = await callProvider(p, system, prompt, js, o);
       for (let attempt = 0; attempt < 2; attempt++) {
         let parsed: unknown;
         let problem: string;
         try {
           parsed = extractJson(text);
           const r = schema.safeParse(parsed);
-          if (r.success) return { data: r.data, provider: p === "gemini" ? `gemini:${GEMINI_MODEL()}` : `groq:${GROQ_MODEL()}` };
+          if (r.success) return { data: r.data, provider: label };
           problem = r.error.issues.slice(0, 8).map((i) => `${i.path.join(".") || "(kök)"}: ${i.message}`).join("; ");
         } catch (e) {
           problem = `Geçerli JSON değil (${e instanceof Error ? e.message : String(e)})`;
         }
         if (attempt === 1) throw new ProviderError(`Yanıt şemaya uymadı: ${problem}`, false);
-        text = await callProvider(p, system, `${prompt}\n\nÖnceki yanıtın şu nedenle geçersizdi: ${problem}. Aynı içeriği şemaya TAM uyan JSON olarak yeniden ver.`, js, o);
+        ({ text, label } = await callProvider(p, system, `${prompt}\n\nÖnceki yanıtın şu nedenle geçersizdi: ${problem}. Aynı içeriği şemaya TAM uyan JSON olarak yeniden ver.`, js, o));
       }
     } catch (e) {
       errors.push(`${p}: ${e instanceof Error ? e.message : String(e)}`);

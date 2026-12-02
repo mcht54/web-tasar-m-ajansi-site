@@ -3,7 +3,7 @@ import { z } from "zod";
 
 vi.mock("@/lib/settings", () => ({ getSecret: async () => null }));
 
-import { extractJson, freeAvailable, freeOrder, freeStructured, jsonSchemaFor } from "@/lib/ai/free";
+import { extractJson, freeAvailable, freeOrder, freeStructured, jsonSchemaFor, resetGeminiModel } from "@/lib/ai/free";
 import { resetAiKeyCache } from "@/lib/ai/key";
 
 const schema = z.object({ titles: z.array(z.string()).min(1), note: z.string() });
@@ -22,6 +22,7 @@ describe("ücretsiz yapay zekâ katmanı", () => {
     delete process.env.ANTHROPIC_API_KEY;
     delete process.env.AI_FREE_ORDER;
     resetAiKeyCache();
+    resetGeminiModel();
   });
   afterEach(() => {
     delete process.env.GEMINI_API_KEY;
@@ -72,6 +73,15 @@ describe("ücretsiz yapay zekâ katmanı", () => {
     expect(r.data.titles).toEqual(["Groq"]);
     const urls = f.mock.calls.map((c) => String(c[0]));
     expect(urls.some((u) => u.includes("gemini-2.5-flash-lite"))).toBe(true);
+  });
+
+  it("emekli model (404) atlanır, çalışan model hatırlanır", async () => {
+    const f = vi.fn(async (url: string) => (String(url).includes("models/gemini-3.5-flash:") ? new Response("no longer available", { status: 404 }) : geminiReply('{"titles":["Yeni model"],"note":"ok"}')));
+    const r = await freeStructured(schema, "sys", "istem", { fetchImpl: f as unknown as typeof fetch });
+    expect(r.provider).toBe("gemini:gemini-3.5-flash-lite");
+    f.mockClear();
+    await freeStructured(schema, "sys", "istem", { fetchImpl: f as unknown as typeof fetch });
+    expect(String(f.mock.calls[0][0])).toContain("models/gemini-3.5-flash-lite:");
   });
 
   it("hiçbir sağlayıcı başaramazsa anlaşılır hata", async () => {
