@@ -11,8 +11,8 @@ export type FreeProvider = "gemini" | "groq";
 type CallOpts = { maxTokens: number; fetchImpl?: typeof fetch };
 
 // Google modelleri sık emekliye ayırıyor (yeni hesaplara 404 "no longer available").
-// Sırayla denenir; çalışan model süreç içinde hatırlanır ve sonraki isteklerde önce o denenir.
-const DEFAULT_GEMINI_MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+// (3.5-flash basit istekte ~50 sn düşünür → 90 sn zaman aşımı; hızlı lite modeller önde.) Sırayla denenir; çalışan model süreç içinde hatırlanır ve sonraki isteklerde önce o denenir.
+const DEFAULT_GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-flash-latest", "gemini-2.5-flash-lite"];
 let workingGeminiModel: string | null = null;
 export function geminiModels(): string[] {
   const env = process.env.GEMINI_MODELS || [process.env.GEMINI_MODEL, process.env.GEMINI_FALLBACK_MODEL].filter(Boolean).join(",");

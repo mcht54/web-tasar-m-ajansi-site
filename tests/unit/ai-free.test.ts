@@ -76,12 +76,12 @@ describe("ücretsiz yapay zekâ katmanı", () => {
   });
 
   it("emekli model (404) atlanır, çalışan model hatırlanır", async () => {
-    const f = vi.fn(async (url: string) => (String(url).includes("models/gemini-3.5-flash:") ? new Response("no longer available", { status: 404 }) : geminiReply('{"titles":["Yeni model"],"note":"ok"}')));
+    const f = vi.fn(async (url: string) => (String(url).includes("models/gemini-3.5-flash-lite:") ? new Response("no longer available", { status: 404 }) : geminiReply('{"titles":["Yeni model"],"note":"ok"}')));
     const r = await freeStructured(schema, "sys", "istem", { fetchImpl: f as unknown as typeof fetch });
-    expect(r.provider).toBe("gemini:gemini-3.5-flash-lite");
+    expect(r.provider).toBe("gemini:gemini-flash-lite-latest");
     f.mockClear();
     await freeStructured(schema, "sys", "istem", { fetchImpl: f as unknown as typeof fetch });
-    expect(String(f.mock.calls[0][0])).toContain("models/gemini-3.5-flash-lite:");
+    expect(String(f.mock.calls[0][0])).toContain("models/gemini-flash-lite-latest:");
   });
 
   it("hiçbir sağlayıcı başaramazsa anlaşılır hata", async () => {
