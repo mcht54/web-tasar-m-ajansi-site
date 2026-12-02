@@ -130,7 +130,20 @@ const distinctive = (s: string) => [...new Set(foldKeyword(s).replace(/-/g, " ")
 // Türkçe ek toleransı: biri ötekinin başıysa (en az 4 harf) aynı kelime sayılır ("restoran" ~ "restoranlar")
 const same = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a)));
 
+// Arama niyeti: blog yazısı (bilgi) ticari sorguya, hizmet sayfası bilgi sorgusuna title olamaz
+// ("SEO uyumlu web tasarım nedir?" yazısı → "… hizmeti | Ajans" yanlış).
+const COMMERCIAL = /(^|\s)(hizmet\w*|fiyat\w*|ucret\w*|ajans\w*|firma\w*|sirket\w*|yaptir\w*|teklif\w*|paket\w*)(\s|$)/;
+const INFORMATIONAL = /(^|\s)(nedir|nasil|neden|nelerdir|nedenleri|kac|hangi|rehber\w*|ornek\w*|ipucu\w*|kontrol listesi)(\s|$)/;
+export function intentProblem(path: string, phrase: string): string | null {
+  const q = foldKeyword(phrase).replace(/-/g, " ");
+  if (path.startsWith("/blog/") && COMMERCIAL.test(q)) return `Niyet uyumsuz: blog yazısına ticari sorgu (“${phrase}”) title yapılamaz`;
+  if (!path.startsWith("/blog") && INFORMATIONAL.test(q)) return `Niyet uyumsuz: hizmet sayfasına bilgi sorgusu (“${phrase}”) title yapılamaz`;
+  return null;
+}
+
 export function titleTopicProblem(page: { h1: string | null; name: string; primaryKeyword: string | null; path: string }, phrase: string): string | null {
+  const intent = intentProblem(page.path, phrase);
+  if (intent) return intent;
   const topic = distinctive(`${page.h1 ?? ""} ${page.name} ${page.primaryKeyword ?? ""} ${page.path.replace(/\//g, " ")}`);
   const q = distinctive(phrase);
   const covered = topic.filter((t) => q.some((w) => same(w, t)));

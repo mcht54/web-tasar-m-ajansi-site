@@ -2,6 +2,7 @@
 // alanlar. Uygulama hattı bu kuralları hem öneri oluşturulurken hem de uygulamadan hemen
 // önce yeniden uygular (ayar veya veri sonradan değişmiş olabilir).
 
+import { intentProblem } from "../autopilot/qc";
 import { createHash } from "node:crypto";
 
 export type RiskLevel = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
@@ -70,9 +71,11 @@ export function hasChanges(changes: ChangeSetLike | null | undefined): changes i
 }
 
 /** Otomatik uygulamaya uygun mu? Neden uygun değilse nedeni döner. */
-export function autoApplyBlocker(p: { type: string; riskLevel: string | null; proposedChanges: unknown }): string | null {
+export function autoApplyBlocker(p: { type: string; riskLevel: string | null; proposedChanges: unknown; query?: string | null }): string | null {
   const changes = p.proposedChanges as ChangeSetLike | null;
   if (!hasChanges(changes)) return "Uygulanacak somut değişiklik yok";
+  // Arama niyeti (blog ← ticari sorgu / hizmet sayfası ← bilgi sorgusu) süre dolunca da yeniden denetlenir
+  if (p.type === "TITLE" && p.query) for (const pg of changes.pages) { const ip = intentProblem(pg.path, p.query); if (ip) return ip; }
   if (!AUTO_APPLY_TYPES.has(p.type)) return "Bu tür otomatik uygulanmaz";
   if (p.riskLevel !== "LOW" && p.riskLevel !== "MEDIUM") return `Risk düzeyi ${p.riskLevel ?? "bilinmiyor"}: yalnızca insan onayıyla`;
   const bad = changes.pages.flatMap((x) => x.changes).find((c) => FORBIDDEN_FIELDS.has(c.field));

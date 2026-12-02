@@ -178,7 +178,18 @@ async function execTitle(a: Action, model: string, approved = false): Promise<Ex
   await db.autopilotAction.update({ where: { id: a.id }, data: { proposal: { ...(a.proposal as object), alternatives: checked } as object } });
   const best = checked.find((x) => x.qc.ok);
   if (!best) return { status: "skipped", note: `Kalite kapısını geçen title alternatifi yok: ${checked.map((c) => `“${c.text}” (${c.qc.problems.join(", ")})`).slice(0, 3).join("; ")}.${aiNote}` };
-  return commit(a, page.id, "seoTitle", best.text, `Title (${best.source}) “${a.query}” için CTR optimizasyonu`, { approved });
+  const note = `Title (${best.source}) “${a.query}” için CTR optimizasyonu`;
+  // Kural şablonu ("{sorgu} | Site") kendiliğinden uygulanmaz: öneri hazırlanır, insan onayı bekler
+  if (!approved && best.source === "kural" && aiHooks.available()) {
+    const ruleBlock = `Kural şablonu başlık (yapay zekâ önerisi kalite kapısını geçmedi): yalnızca insan onayıyla.${aiNote}`;
+    if ((a as PrepAction).prepareOnly) {
+      const r = await commit(a, page.id, "seoTitle", best.text, note, { approved });
+      return r.status === "prepared" ? { ...r, noAuto: r.noAuto ?? ruleBlock } : r;
+    }
+    await db.autopilotAction.update({ where: { id: a.id }, data: { proposal: { ...(a.proposal as object), alternatives: checked, pending: { field: "seoTitle", value: best.text } } as object } });
+    return { status: "needs_approval", note: ruleBlock };
+  }
+  return commit(a, page.id, "seoTitle", best.text, note, { approved });
 }
 
 async function execMeta(a: Action, model: string, approved = false): Promise<ExecOutcome> {
