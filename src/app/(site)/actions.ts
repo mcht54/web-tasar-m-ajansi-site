@@ -21,7 +21,7 @@ const leadSchema = z.object({
   city: z.string().trim().max(60).optional(),
   service: z.string().trim().max(80).optional(),
   message: z.string().trim().max(3000).optional(),
-  consent: z.literal("on", { error: "Aydınlatma metnini onaylamanız gerekiyor" }),
+  consent: z.literal("on", { error: "Aydınlatma metnini okuduğunuzu işaretleyin" }),
   sourcePath: z.string().max(300).optional(),
 });
 

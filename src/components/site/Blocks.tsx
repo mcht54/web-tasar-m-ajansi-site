@@ -36,10 +36,10 @@ export function PageHero({ crumbs, eyebrow, title, intro, children }: {
   );
 }
 
-export function CtaButtons({ compact = false }: { compact?: boolean }) {
+export function CtaButtons({ compact = false, formHref = "/teklif-al" }: { compact?: boolean; formHref?: string }) {
   return (
     <div className={`flex flex-wrap gap-3 ${compact ? "" : "mt-8"}`}>
-      <Link href="/teklif-al" className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 font-semibold text-accent-ink transition-transform hover:-translate-y-px">
+      <Link href={formHref} className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 font-semibold text-accent-ink transition-transform hover:-translate-y-px">
         Teklif Al <span aria-hidden>→</span>
       </Link>
       <Link href="/teklif-al#on-analiz" className="inline-flex items-center rounded-full border border-ink/20 px-5 py-3 font-semibold hover:border-ink">

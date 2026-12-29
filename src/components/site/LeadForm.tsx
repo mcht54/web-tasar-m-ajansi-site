@@ -58,7 +58,7 @@ export function LeadForm({ cities, services, sourcePath }: Props) {
       <label className="flex items-start gap-3 text-sm text-ink-soft sm:col-span-2">
         <input type="checkbox" name="consent" defaultChecked={v("consent") === "on"} className="mt-1 h-4 w-4 accent-[var(--accent)]" {...aria("consent")} />
         <span>
-          <Link href="/kvkk-aydinlatma-metni" className="underline underline-offset-2">Aydınlatma metnini</Link> okudum; talebime yanıt verilmesi için bilgilerimin işlenmesini kabul ediyorum. *
+          <Link href="/kvkk-aydinlatma-metni" className="underline underline-offset-2">Aydınlatma metnini</Link> okudum. Bilgilerimin talebime yanıt vermek için kullanılacağını biliyorum. *
           {err("consent")}
         </span>
       </label>

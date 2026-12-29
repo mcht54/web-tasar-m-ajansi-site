@@ -146,56 +146,84 @@ export async function PageView({ page, settings, graph, logoUrl }: Props) {
       {pv?.dataSource && <figcaption className="mt-2 text-xs text-muted">Kaynak: {pv.dataSource}</figcaption>}
     </figure>
   ) : null;
-  const refs = page.sector ? await getPublishedReferences(page.sector.slug) : [];
+  // Satış sayfası: gerçek işler ve teklif formu sayfanın içinde (ziyaretçi başka sayfaya gitmeden yazabilsin)
+  const isAgency = page.path === "/web-tasarim-ajansi";
+  const refs = page.sector ? await getPublishedReferences(page.sector.slug) : isAgency ? await getPublishedReferences() : [];
+  const formHref = isAgency ? "#teklif" : "/teklif-al";
   return (
     <>
       {ld}
       <PageHero crumbs={crumbs} eyebrow={TYPE_EYEBROW[page.type]} title={title} intro={page.intro}>
         {facts}
-        <CtaButtons />
+        <CtaButtons formHref={formHref} />
         <p className="mt-6 text-xs text-muted">Son güncelleme: <time dateTime={page.contentUpdatedAt}>{formatDate(page.contentUpdatedAt)}</time></p>
       </PageHero>
+      {refs.length > 0 && <References refs={refs} title={isAgency ? "Yaptığımız sitelerden bazıları" : "Bu alanda yaptığımız siteler"} />}
       <div className="mx-auto grid max-w-6xl gap-14 px-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <Prose html={html} />
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <div className="rounded-3xl border border-line bg-card p-6">
             <p className="font-display text-2xl">Projenizi konuşalım</p>
             <p className="mt-2 text-sm text-ink-soft">Ücretsiz ön analiz ve kalem kalem açıklanmış teklif.</p>
-            <Link href="/teklif-al" className="mt-5 block rounded-full bg-accent px-5 py-3 text-center font-semibold text-accent-ink">Teklif Al</Link>
+            <Link href={formHref} className="mt-5 block rounded-full bg-accent px-5 py-3 text-center font-semibold text-accent-ink">Teklif Al</Link>
           </div>
         </aside>
       </div>
-      {refs.length > 0 && <References refs={refs} />}
+      {isAgency && <Quote settings={settings} sourcePath={page.path} />}
       <div className="mt-16"><Faq items={page.faqItems} /></div>
       <div className="mx-auto mt-16 max-w-6xl px-4 sm:px-6"><LinkGroups groups={groups} /></div>
-      <CtaBand whatsapp={settings.site.whatsapp} />
+      {!isAgency && <CtaBand whatsapp={settings.site.whatsapp} />}
     </>
   );
 }
 
 type Ref = Awaited<ReturnType<typeof getPublishedReferences>>[number];
 
-function References({ refs }: { refs: Ref[] }) {
+function References({ refs, title }: { refs: Ref[]; title: string }) {
+  const single = refs.length === 1;
   return (
-    <section aria-labelledby="referanslar" className="mx-auto mt-24 max-w-6xl px-4 sm:px-6">
-      <h2 id="referanslar" className="font-display text-[clamp(2rem,1.5rem+2vw,3rem)]">Referanslar</h2>
-      <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    <section aria-labelledby="yaptigimiz-siteler" className="mx-auto mb-16 max-w-6xl px-4 sm:px-6">
+      <h2 id="yaptigimiz-siteler" className="font-display text-[clamp(1.8rem,1.4rem+1.6vw,2.6rem)]">{title}</h2>
+      <div className={`mt-6 grid gap-5 ${single ? "" : refs.length === 2 || refs.length === 4 ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
         {refs.map((r) => (
-          <figure key={r.id} className="overflow-hidden rounded-3xl border border-line bg-card">
+          <figure key={r.id} className={`overflow-hidden rounded-3xl border border-line bg-card ${single ? "md:grid md:grid-cols-[1.3fr_1fr] md:items-center" : ""}`}>
             {r.image && (
               <picture>
-                {mediaSources(r.image.variants as MediaVariant[]).map((s) => <source key={s.type} type={s.type} srcSet={s.srcset} sizes="(min-width:1024px) 360px, 100vw" />)}
-                { }
-                <img src={mediaUrl(r.image.filename)} alt={r.image.alt ?? r.name} width={r.image.width} height={r.image.height} loading="lazy" decoding="async" className="aspect-[4/3] w-full object-cover" />
+                {mediaSources(r.image.variants as MediaVariant[]).map((s) => <source key={s.type} type={s.type} srcSet={s.srcset} sizes={single ? "(min-width:768px) 620px, 100vw" : "(min-width:1024px) 540px, 100vw"} />)}
+                <img src={mediaUrl(r.image.filename)} alt={r.image.alt ?? r.name} width={r.image.width} height={r.image.height} loading="lazy" decoding="async" className="aspect-[8/5] w-full object-cover object-top" />
               </picture>
             )}
-            <figcaption className="p-5">
-              <p className="font-semibold">{r.url ? <a href={r.url} rel="noopener">{r.name}</a> : r.name}</p>
+            <figcaption className={single ? "p-6 sm:p-8" : "p-5"}>
+              <p className={`font-semibold ${single ? "text-xl" : ""}`}>{r.name}</p>
               {r.description && <p className="mt-1 text-sm text-ink-soft">{r.description}</p>}
+              {r.url && <a href={r.url} rel="noopener" className="mt-3 inline-block text-sm font-semibold underline decoration-accent underline-offset-4">{siteName(r.url)}</a>}
             </figcaption>
           </figure>
         ))}
       </div>
+    </section>
+  );
+}
+
+const siteName = (url: string) => {
+  try { return new URL(url).host.replace(/^www\./, ""); } catch { return url; }
+};
+
+function Quote({ settings, sourcePath }: { settings: AllSettings; sourcePath: string }) {
+  const { phone, openingHours } = settings.business;
+  const wa = settings.site.whatsapp.replace(/\D/g, "");
+  return (
+    <section id="teklif" aria-labelledby="teklif-baslik" className="mx-auto mt-20 grid max-w-6xl scroll-mt-20 gap-8 px-4 sm:px-6 lg:grid-cols-[1fr_1.5fr]">
+      <div>
+        <h2 id="teklif-baslik" className="font-display text-[clamp(1.8rem,1.4rem+1.6vw,2.6rem)]">Siteniz için teklif alın</h2>
+        <p className="mt-4 text-ink-soft">Ne iş yaptığınızı ve varsa bugünkü sitenizin adresini yazın. Sizi arayıp ihtiyacınızı konuşuruz, ardından yazılı teklifimizi göndeririz.</p>
+        <ul className="mt-6 space-y-2 font-semibold [&_a]:underline [&_a]:decoration-accent [&_a]:underline-offset-4">
+          {phone && <li><a href={`tel:${phone.replace(/\s/g, "")}`}>{phone}</a></li>}
+          {wa && <li><a href={`https://wa.me/${wa}?text=${encodeURIComponent("Merhaba, web sitesi için teklif almak istiyorum.")}`} rel="noopener">WhatsApp’tan yazın</a></li>}
+        </ul>
+        {openingHours.length > 0 && <div className="mt-4 text-sm text-muted">{openingHours.map((h, i) => <p key={i}>{hoursTr(h)}</p>)}</div>}
+      </div>
+      <div className="rounded-3xl border border-line bg-card p-5 sm:p-8"><Form sourcePath={sourcePath} /></div>
     </section>
   );
 }
@@ -238,7 +266,7 @@ function Contact({ settings }: { settings: AllSettings }) {
       {b.openingHours.length > 0 && (
         <div className="grid gap-1 py-5 sm:grid-cols-[160px_1fr]">
           <dt className="text-sm text-muted">Çalışma saatleri</dt>
-          <dd>{b.openingHours.map((h, i) => <p key={i}>{h.days.map(dayTr).join(", ")}: {h.opens}–{h.closes}</p>)}</dd>
+          <dd>{b.openingHours.map((h, i) => <p key={i}>{hoursTr(h)}</p>)}</dd>
         </div>
       )}
     </dl>
@@ -247,3 +275,11 @@ function Contact({ settings }: { settings: AllSettings }) {
 
 const DAYS: Record<string, string> = { Monday: "Pzt", Tuesday: "Sal", Wednesday: "Çar", Thursday: "Per", Friday: "Cum", Saturday: "Cmt", Sunday: "Paz" };
 const dayTr = (d: string) => DAYS[d] ?? d;
+/** Art arda en az üç gün aralık olarak yazılır: "Pzt–Cmt: 08:00–20:00". */
+const hoursTr = (h: { days: string[]; opens: string; closes: string }) => {
+  const order = Object.keys(DAYS);
+  const idx = h.days.map((d) => order.indexOf(d));
+  const run = idx.length > 2 && idx.every((n, i) => n >= 0 && (i === 0 || n === idx[i - 1] + 1));
+  const days = run ? `${dayTr(h.days[0])}–${dayTr(h.days[h.days.length - 1])}` : h.days.map(dayTr).join(", ");
+  return `${days}: ${h.opens}–${h.closes}`;
+};
