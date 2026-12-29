@@ -6,12 +6,14 @@ import Script from "next/script";
 const GIZLILIK = "/kvkk-aydinlatma-metni#cerezler";
 
 // Kutu bilerek küçük: telefonda alttaki Ara/WhatsApp/Teklif çubuğunun (61px) üstünde tek satır durur, düğmeleri kapatmaz.
+// "Çerez tercihleri" düğmesi de telefonda o çubuğun altında kalmasın diye alttan boşluk alır (onay geri alınabilmeli).
 const CSS = `#mcht-riza{position:fixed;left:16px;bottom:16px;z-index:60;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 32px);background:#fff;color:#1a1a1a;border:1px solid #d9d9de;border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.14);padding:6px 6px 6px 12px;font:13px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #mcht-riza[hidden]{display:none}#mcht-riza p{margin:0;flex:1 1 auto}#mcht-riza a{color:inherit;text-decoration:underline}
 #mcht-riza button{flex:none;min-height:32px;padding:0 10px;border-radius:7px;font:600 12.5px/1 inherit;font-family:inherit;white-space:nowrap;cursor:pointer;border:1px solid #1a1a1a}
 #mcht-riza .mr-k{background:#1a1a1a;color:#fff}#mcht-riza .mr-r{background:#fff;color:#1a1a1a}
 #mcht-riza button:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
 @media (max-width:767px){#mcht-riza{left:8px;right:8px;bottom:67px;max-width:none;gap:6px;padding:4px 4px 4px 10px;font-size:12px}}
+.mcht-riza-p{text-align:center;margin:8px 0;font-size:13px}@media (max-width:767px){.mcht-riza-p{margin-bottom:76px}}
 .mcht-riza-ac{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}`;
 
 function olcumJs(gaId: string) {
@@ -54,7 +56,7 @@ export function Analytics({ gaId, gtmId }: { gaId: string; gtmId: string }) {
         <button type="button" className="mr-r" data-riza="0">Reddet</button>
         <button type="button" className="mr-k" data-riza="1">Kabul et</button>
       </div>
-      <p style={{ textAlign: "center", margin: "8px 0", fontSize: 13 }}>
+      <p className="mcht-riza-p">
         <button type="button" className="mcht-riza-ac">Çerez tercihleri</button>
       </p>
       <script id="mcht-olcum-js" dangerouslySetInnerHTML={{ __html: olcumJs(gaId) }} />
