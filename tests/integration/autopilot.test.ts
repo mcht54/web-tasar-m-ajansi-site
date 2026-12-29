@@ -13,7 +13,7 @@ import { learningStats } from "@/lib/autopilot/learning";
 import { runAlarms } from "@/lib/autopilot/alarms";
 import { NO_DATA_TEXT } from "@/lib/autopilot/report";
 import { dueJobs } from "@/lib/autopilot/scheduler";
-import { runAutoApply } from "@/lib/proposals/lifecycle";
+import { applyProposal, runAutoApply } from "@/lib/proposals/lifecycle";
 
 const BASE = "https://webtasarimajansi.net";
 const day = (n: number) => new Date(Date.now() - n * 86400_000).toISOString().slice(0, 10);
@@ -154,16 +154,20 @@ describe("Search Console verisiyle haftalık döngü", () => {
     expect(title, JSON.stringify(actions.map((a) => [a.type, a.query, a.status, a.qualityNotes]))).toBeTruthy();
     // 48 saatlik onay: döngü değişikliği hazırlar (somut title + kalite kapısı), hemen uygulamaz
     expect(title!.status, title!.qualityNotes ?? "").toBe("pending_approval");
-    expect(title!.autoApply).toBe(true);
+    // Başlık yalnızca insan onayıyla değişir: süre dolsa da kendiliğinden uygulanmaz
+    expect(title!.autoApply).toBe(false);
     expect(title!.expiresAt!.getTime() - title!.createdAt.getTime()).toBe(48 * 3600_000);
     const untouched = await db.page.findUniqueOrThrow({ where: { id: title!.pageId! } });
     expect(untouched.seoTitle ?? "").not.toContain("kurumsal web sitesi");
-    // Onay gelmeden 48 saat dolar → otomatik uygulama
+    // Onay gelmeden 48 saat dolar → diğer türler uygulanır, başlık bekler
     const s = await runAutoApply({ now: new Date(Date.now() + 49 * 3600_000), fetchImpl: null, max: 100 });
     expect(s.applied).toBeGreaterThan(0);
+    expect((await db.autopilotAction.findUniqueOrThrow({ where: { id: title!.id } })).status).toBe("pending_approval");
+    expect((await db.page.findUniqueOrThrow({ where: { id: title!.pageId! } })).seoTitle).toBe(untouched.seoTitle);
+    const ok = await applyProposal(title!.id, { via: "manual", user: AUTOPILOT_USER, fetchImpl: null });
+    expect(ok.status, ok.note).toBe("applied");
     title = await db.autopilotAction.findUniqueOrThrow({ where: { id: title!.id } });
-    expect(title.status, title.error ?? "").toBe("applied");
-    expect(title.appliedVia).toBe("auto_48h");
+    expect(title.appliedVia).toBe("manual");
     const page = await db.page.findUniqueOrThrow({ where: { id: title!.pageId! } });
     expect(page.seoTitle?.toLocaleLowerCase("tr")).toContain("kurumsal web sitesi");
     expect(page.seoTitle!.length).toBeLessThanOrEqual(60);

@@ -15,6 +15,13 @@ describe("arama niyeti koruması", () => {
     const changes = { pages: [{ pageId: "p1", path: "/blog/seo-uyumlu-web-tasarim-nedir", changes: [{ field: "seoTitle", before: "Eski", after: "Seo uyumlu web tasarım hizmeti | Web Tasarım Ajansı" }] }] };
     expect(autoApplyBlocker({ type: "TITLE", riskLevel: "LOW", proposedChanges: changes, query: "seo uyumlu web tasarım hizmeti" })).toMatch(/Niyet uyumsuz/);
     const ok = { pages: [{ pageId: "p2", path: "/blog/seo-uyumlu-web-tasarim-nedir", changes: [{ field: "seoTitle", before: "Eski", after: "SEO Uyumlu Web Tasarım Nedir? 12 Maddelik Kontrol Listesi" }] }] };
-    expect(autoApplyBlocker({ type: "TITLE", riskLevel: "LOW", proposedChanges: ok, query: "seo uyumlu web tasarım nedir" })).toBeNull();
+    expect(autoApplyBlocker({ type: "TITLE", riskLevel: "LOW", proposedChanges: ok, query: "seo uyumlu web tasarım nedir" })).toMatch(/insan onayı/);
+  });
+
+  it("başlık ve ana kelime hiç kendiliğinden uygulanmaz; açıklama uygulanabilir", () => {
+    const ch = (field: string) => ({ pages: [{ pageId: "p", path: "/seo-hizmeti", changes: [{ field, before: "Eski", after: "Yeni" }] }] });
+    expect(autoApplyBlocker({ type: "TITLE", riskLevel: "LOW", proposedChanges: ch("seoTitle") })).toMatch(/insan onayı/);
+    expect(autoApplyBlocker({ type: "KEYWORD", riskLevel: "LOW", proposedChanges: ch("primaryKeyword") })).toMatch(/insan onayı/);
+    expect(autoApplyBlocker({ type: "META", riskLevel: "LOW", proposedChanges: ch("metaDescription") })).toBeNull();
   });
 });

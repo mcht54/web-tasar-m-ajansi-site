@@ -1,10 +1,12 @@
 "use server";
 
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { hmac } from "@/lib/crypto";
 import { clientIp, rateLimit } from "@/lib/auth/rate-limit";
+import { notifyLead } from "@/lib/email/lead";
 
 export type LeadState = { ok: boolean; message: string; errors?: Record<string, string>; values?: Record<string, string> };
 
@@ -41,7 +43,7 @@ export async function submitLead(_prev: LeadState, form: FormData): Promise<Lead
     return { ok: false, message: "Lütfen işaretli alanları kontrol edin.", errors, values };
   }
   const d = parsed.data;
-  await db.lead.create({
+  const lead = await db.lead.create({
     data: {
       name: d.name,
       company: d.company || null,
@@ -56,5 +58,7 @@ export async function submitLead(_prev: LeadState, form: FormData): Promise<Lead
       consentAt: new Date(),
     },
   });
+  // Yanıt gönderildikten sonra çalışır: ziyaretçi beklemez, bildirim hatası formu bozmaz
+  after(() => notifyLead(lead).then(() => undefined));
   return { ok: true, message: "Teşekkürler, talebiniz alındı. En kısa sürede sizinle iletişime geçeceğiz." };
 }
