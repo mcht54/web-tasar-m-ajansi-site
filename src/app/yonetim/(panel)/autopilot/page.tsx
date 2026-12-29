@@ -298,7 +298,7 @@ async function EmailTab() {
           {rows.map((m) => (
             <tr key={m.id}>
               <td className="text-xs">{fmtDate(m.createdAt, true)}</td>
-              <td className="text-xs">{m.kind === "weekly" ? "Haftalık rapor" : m.kind === "alarm" ? "Kritik alarm" : "Test"}</td>
+              <td className="text-xs">{m.kind === "weekly" ? "Haftalık rapor" : m.kind === "daily" ? "Günlük rapor" : m.kind === "alarm" ? "Kritik alarm" : m.kind === "lead" ? "Teklif talebi" : "Test"}</td>
               <td className="text-xs">{m.to}</td>
               <td className="text-xs">{m.subject}</td>
               <td className="text-xs"><Badge tone={m.status === "sent" ? "ok" : m.status === "failed" ? "bad" : "warn"}>{label[m.status] ?? m.status}</Badge>{m.error ? <div className="text-muted">{m.error.slice(0, 160)}</div> : null}</td>

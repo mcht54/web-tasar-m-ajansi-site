@@ -43,6 +43,13 @@ export const EXPECTED_IMPACT: Record<string, string> = {
 /** Süre dolunca otomatik uygulanabilecek türler (yalnızca LOW/MEDIUM risk ile). */
 export const AUTO_APPLY_TYPES = new Set(["TITLE", "META", "INTERNAL_LINK", "BROKEN_LINK", "CONTENT", "NEW_PAGE", "H1", "KEYWORD", "SECONDARY_KEYWORDS", "EXCERPT", "OG_IMAGE", "ALT_TEXT", "INTRO", "FAQ"]);
 
+/**
+ * Yalnızca insan onayıyla uygulanan türler. Otopilot 2-29 Aralık 2026'da 15 elle yazılmış başlığı
+ * "{sorgu} | Site" şablonuna indirdi, ana sayfaya anlamsız ana kelime yazdı: öneri hazırlanır,
+ * süre dolsa da kendiliğinden uygulanmaz.
+ */
+export const HUMAN_ONLY_TYPES = new Set(["TITLE", "KEYWORD"]);
+
 /** Yayın durumunu (status) değiştirebilen TEK tür: yeni sayfanın taslak → yayın geçişi. */
 export const STATUS_CHANGE_TYPES = new Set(["NEW_PAGE"]);
 
@@ -77,6 +84,7 @@ export function autoApplyBlocker(p: { type: string; riskLevel: string | null; pr
   // Arama niyeti (blog ← ticari sorgu / hizmet sayfası ← bilgi sorgusu) süre dolunca da yeniden denetlenir
   if (p.type === "TITLE" && p.query) for (const pg of changes.pages) { const ip = intentProblem(pg.path, p.query); if (ip) return ip; }
   if (!AUTO_APPLY_TYPES.has(p.type)) return "Bu tür otomatik uygulanmaz";
+  if (HUMAN_ONLY_TYPES.has(p.type)) return "Sayfa başlığı ve ana kelime yalnızca insan onayıyla değişir";
   if (p.riskLevel !== "LOW" && p.riskLevel !== "MEDIUM") return `Risk düzeyi ${p.riskLevel ?? "bilinmiyor"}: yalnızca insan onayıyla`;
   const bad = changes.pages.flatMap((x) => x.changes).find((c) => FORBIDDEN_FIELDS.has(c.field));
   if (bad) return `“${bad.field}” alanı otomatik değiştirilemez`;

@@ -179,9 +179,10 @@ async function execTitle(a: Action, model: string, approved = false): Promise<Ex
   const best = checked.find((x) => x.qc.ok);
   if (!best) return { status: "skipped", note: `Kalite kapısını geçen title alternatifi yok: ${checked.map((c) => `“${c.text}” (${c.qc.problems.join(", ")})`).slice(0, 3).join("; ")}.${aiNote}` };
   const note = `Title (${best.source}) “${a.query}” için CTR optimizasyonu`;
-  // Kural şablonu ("{sorgu} | Site") kendiliğinden uygulanmaz: öneri hazırlanır, insan onayı bekler
-  if (!approved && best.source === "kural" && aiHooks.available()) {
-    const ruleBlock = `Kural şablonu başlık (yapay zekâ önerisi kalite kapısını geçmedi): yalnızca insan onayıyla.${aiNote}`;
+  // Hiçbir başlık kendiliğinden uygulanmaz (yapay zekâ da kural şablonunun aynısını üretebiliyor):
+  // öneri hazırlanır, insan onayı bekler
+  if (!approved) {
+    const ruleBlock = `Sayfa başlığı yalnızca insan onayıyla değişir.${aiNote}`;
     if ((a as PrepAction).prepareOnly) {
       const r = await commit(a, page.id, "seoTitle", best.text, note, { approved });
       return r.status === "prepared" ? { ...r, noAuto: r.noAuto ?? ruleBlock } : r;

@@ -285,30 +285,34 @@ function Work({ refs, showcase, settings }: { refs: Ref[]; showcase: Show[]; set
         <div className="grid gap-8 lg:grid-cols-[1.3fr_1fr] lg:items-end">
           <div>
             <p data-reveal className={`${EYEBROW} text-signal`}>Çalışmalar</p>
-            <h2 id="calismalar" data-reveal className={`mt-4 ${H2}`}>İşimizin en iyi örneği, <span className="italic text-signal-2">şu an içinde gezindiğiniz site.</span></h2>
+            <h2 id="calismalar" data-reveal className={`mt-4 ${H2}`}>
+              {refs.length
+                ? <>Yaptığımız siteler <span className="italic text-signal-2">yayında, girip gezebilirsiniz.</span></>
+                : <>İşimizin en iyi örneği, <span className="italic text-signal-2">şu an içinde gezindiğiniz site.</span></>}
+            </h2>
           </div>
           <p data-reveal style={{ "--d": "120ms" } as React.CSSProperties} className="max-w-lg text-lg text-snow/65">
             {refs.length
-              ? "Yayındaki müşteri projelerimiz ve bu sitenin kendi sayfaları; hepsi aynı standartla tasarlandı."
+              ? "Farklı sektörlerden müşterilerimiz için hazırladığımız siteler. Karta dokununca firmanın kendi sitesi açılır."
               : "Müşteri referanslarımız izinleriyle yayına alındıkça burada yer alacak. Aşağıdaki sayfalar bu sitenin kendisidir; değerler sitenin kendi analiz motorundan canlı gelir."}
           </p>
         </div>
 
         {refs.length > 0 && (
-          <div className="mt-16 grid gap-6 md:grid-cols-2">
+          <div className="mt-16 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {refs.map((r, i) => (
-              <figure key={r.id} data-reveal style={{ "--d": `${(i % 2) * 100}ms` } as React.CSSProperties} className="show-card overflow-hidden rounded-[28px] border border-white/10 bg-night-2">
+              <figure key={r.id} data-reveal style={{ "--d": `${(i % 2) * 100}ms` } as React.CSSProperties} className="show-card relative overflow-hidden rounded-[28px] border border-white/10 bg-night-2">
                 {r.image && (
                   <div className="overflow-hidden">
                     <picture className="show-media block">
-                      {mediaSources(r.image.variants as MediaVariant[]).map((s) => <source key={s.type} type={s.type} srcSet={s.srcset} sizes="(min-width:768px) 600px, 100vw" />)}
+                      {mediaSources(r.image.variants as MediaVariant[]).map((s) => <source key={s.type} type={s.type} srcSet={s.srcset} sizes="(min-width:1024px) 400px, (min-width:768px) 50vw, 100vw" />)}
                       { }
                       <img src={mediaUrl(r.image.filename)} alt={r.image.alt ?? r.name} width={r.image.width} height={r.image.height} loading="lazy" decoding="async" className="aspect-[16/10] w-full object-cover" />
                     </picture>
                   </div>
                 )}
                 <figcaption className="p-6">
-                  <p className="show-title font-display text-2xl">{r.url ? <a href={r.url} rel="noopener" className="hover:text-signal-2">{r.name}</a> : r.name}</p>
+                  <h3 className="show-title font-display text-2xl">{r.url ? <a href={r.url} target="_blank" rel="noopener" className="after:absolute after:inset-0 hover:text-signal-2">{r.name}</a> : r.name}</h3>
                   {r.description && <p className="mt-2 text-snow/65">{r.description}</p>}
                 </figcaption>
               </figure>
@@ -316,7 +320,8 @@ function Work({ refs, showcase, settings }: { refs: Ref[]; showcase: Show[]; set
           </div>
         )}
 
-        <div className="mt-16 space-y-8 sm:mt-20 lg:space-y-10">
+        {refs.length > 0 && showcase.length > 0 && <p data-reveal className={`mt-24 ${EYEBROW} text-signal`}>Neler yapıyoruz</p>}
+        <div className={`${refs.length ? "mt-8" : "mt-16 sm:mt-20"} space-y-8 lg:space-y-10`}>
           {showcase.map((s, i) => {
             const schema = autoSchemaTypes(s.type, s.path, s.faqCount, settings.business).filter((t) => !s.schemaDisabled.includes(t));
             const flip = i % 2 === 1;
@@ -339,15 +344,20 @@ function Work({ refs, showcase, settings }: { refs: Ref[]; showcase: Show[]; set
                   </p>
                   <h3 className="show-title mt-4 font-display text-[clamp(1.9rem,1.4rem+1.6vw,3rem)] leading-[1]">{s.h1 || s.name}</h3>
                   {s.intro && <p className="mt-4 line-clamp-3 text-snow/65">{s.intro}</p>}
-                  <dl className="mt-7 grid grid-cols-3 gap-3 border-t border-white/10 pt-6">
-                    {s.seoScore != null && <div><dt className="text-xs text-snow/50">SEO skoru</dt><dd className="mt-1 font-display text-3xl">{s.seoScore}</dd></div>}
-                    <div><dt className="text-xs text-snow/50">Kelime</dt><dd className="mt-1 font-display text-3xl">{s.words}</dd></div>
-                    <div><dt className="text-xs text-snow/50">SSS</dt><dd className="mt-1 font-display text-3xl">{s.faqCount}</dd></div>
-                  </dl>
-                  <ul className="mt-5 flex flex-wrap gap-2" aria-label="Yapılandırılmış veri">
-                    {schema.map((t) => <li key={t} className="rounded-full border border-white/12 px-3 py-1 text-xs text-snow/70">{t}</li>)}
-                    {s.primaryKeyword && <li className="rounded-full bg-white/8 px-3 py-1 text-xs text-snow/70">“{s.primaryKeyword}”</li>}
-                  </ul>
+                  {/* Kelime sayısı, SEO skoru ve şema türleri müşteriye bir şey söylemez: gerçek iş varken gösterilmez */}
+                  {!refs.length && (
+                    <>
+                      <dl className="mt-7 grid grid-cols-3 gap-3 border-t border-white/10 pt-6">
+                        {s.seoScore != null && <div><dt className="text-xs text-snow/50">SEO skoru</dt><dd className="mt-1 font-display text-3xl">{s.seoScore}</dd></div>}
+                        <div><dt className="text-xs text-snow/50">Kelime</dt><dd className="mt-1 font-display text-3xl">{s.words}</dd></div>
+                        <div><dt className="text-xs text-snow/50">SSS</dt><dd className="mt-1 font-display text-3xl">{s.faqCount}</dd></div>
+                      </dl>
+                      <ul className="mt-5 flex flex-wrap gap-2" aria-label="Yapılandırılmış veri">
+                        {schema.map((t) => <li key={t} className="rounded-full border border-white/12 px-3 py-1 text-xs text-snow/70">{t}</li>)}
+                        {s.primaryKeyword && <li className="rounded-full bg-white/8 px-3 py-1 text-xs text-snow/70">“{s.primaryKeyword}”</li>}
+                      </ul>
+                    </>
+                  )}
                 </div>
               </Link>
             );
